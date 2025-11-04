@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>СВОЯ ИГРА</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* Основной стиль для игры, чтобы соответствовать зеленой/оливковой теме */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f3f8; /* Светлый фон */
+        }
+        .header-bg {
+            background-color: #047857; /* Dark Green - green-700 */
+            color: white;
+            padding: 1rem 0;
+            border-radius: 0.75rem 0.75rem 0 0;
+        }
+        .score-box {
+            background-color: #064e3b; /* Deep Olive Green - green-900 */
+            color: white;
+            font-weight: 700;
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            min-height: 4rem; /* Для равномерности */
+        }
+        .category-button {
+            height: 100px; /* Высота для категорий */
+            background-color: #059669; /* Medium Green - green-600 */
+            color: white;
+            font-weight: 700;
+            font-size: 1rem; 
+            border-radius: 0.5rem;
+            box-shadow: 0 4px #064e3b; /* Shadow from Deep Olive */
+            transition: all 0.1s ease;
+        }
+        .question-button {
+            height: 80px; /* Высота для вопросов */
+            background-color: #65a30d; /* Lime Green - lime-600 */
+            color: white;
+            font-weight: 900;
+            font-size: 2.5rem; /* Крупный шрифт для баллов */
+            border-radius: 0.5rem;
+            box-shadow: 0 4px #4d7c0f; /* Shadow from Lime-800 */
+            transition: all 0.1s ease;
+        }
+        .question-button:hover:not(.disabled) {
+            background-color: #84cc16; /* Lighter Lime - lime-500 */
+            transform: translateY(-2px);
+            box-shadow: 0 6px #4d7c0f;
+        }
+        .question-button:active:not(.disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px #4d7c0f;
+        }
+        .question-button.disabled {
+            background-color: #9ca3af; /* Серый для использованных вопросов */
+            color: #4b5563;
+            text-decoration: line-through;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            /* Градиент в модальном окне: Green-600 to Green-700 */
+            background: linear-gradient(135deg, #059669, #047857);
+            color: white;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+        .team-selector-button.active {
+            border: 3px solid #fcd34d; /* Bright Yellow accent */
+            background-color: #064e3b;
+        }
+        .team-selector-button {
+            transition: all 0.2s;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="game-container" class="max-w-6xl mx-auto bg-white rounded-xl shadow-2xl overflow-hidden">
+        
+        <!-- Заголовок и Активная Команда -->
+        <header class="header-bg text-center relative overflow-hidden">
+            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight relative z-10 p-4">
+                СВОЯ ИГРА
+            </h1>
+            <!-- Visual Math Elements (SVGs) for decoration -->
+            <div class="absolute inset-0 z-0 opacity-20">
+                <!-- Geometry Triangle (Left Top) -->
+                <svg class="absolute top-2 left-4 w-12 h-12 md:w-16 md:h-16 transform rotate-45 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 19h14L12 5z" />
+                </svg>
+                <!-- Compass (Right Top) -->
+                <svg class="absolute top-4 right-6 w-10 h-10 md:w-12 md:h-12 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="2" x2="12" y2="12" />
+                    <line x1="12" y1="12" x2="22" y2="12" />
+                </svg>
+                <!-- Ruler/Scale (Bottom Left) -->
+                <svg class="absolute bottom-2 left-20 w-16 h-8 md:w-20 md:h-10 transform -rotate-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="10" width="18" height="4" rx="1" />
+                    <line x1="6" y1="14" x2="6" y2="12" />
+                    <line x1="9" y1="14" x2="9" y2="11" />
+                    <line x1="12" y1="14" x2="12" y2="12" />
+                    <line x1="15" y1="14" x2="15" y2="11" />
+                    <line x1="18" y1="14" x2="18" y2="12" />
+                </svg>
+            </div>
+        </header>
+
+        <!-- Панель управления командами и счетом -->
+        <div class="p-4 bg-gray-100 border-b-2 border-gray-200">
+            <div class="flex flex-col md:flex-row justify-between items-center space-y-3 md:space-y-0">
+                <div class="text-lg font-bold text-gray-700">Активная Команда: <span id="active-team-display" class="text-red-600">Никто не выбран</span></div>
+                
+                <!-- Кнопки выбора команд -->
+                <div id="team-selectors" class="flex flex-wrap justify-center gap-2">
+                    <!-- Кнопки будут сгенерированы JS -->
+                </div>
+            </div>
+
+            <!-- Таблица счета -->
+            <div id="scoreboard" class="grid grid-cols-2 md:grid-cols-3 gap-3 mt-4">
+                <!-- Ячейки счета будут сгенерированы JS -->
+            </div>
+        </div>
+
+        <!-- Игровое поле -->
+        <div id="game-board" class="p-4 md:p-6 grid grid-cols-2 sm:grid-cols-5 gap-3 md:gap-4">
+            <!-- Сетка вопросов будет заполнена JS -->
+        </div>
+
+    </div>
+
+    <!-- Модальное окно для вопроса -->
+    <div id="question-modal" class="fixed inset-0 z-50 hidden modal-overlay items-center justify-center p-4">
+        <div class="modal-content w-full max-w-3xl p-8 rounded-xl shadow-2xl transform transition-all duration-300">
+            <h2 id="modal-category" class="text-2xl font-bold mb-4 text-yellow-300"></h2>
+            <p id="modal-score" class="4xl font-extrabold mb-6"></p>
+            
+            <div id="modal-question" class="text-3xl leading-relaxed mb-8 font-light min-h-[100px]"></div>
+
+            <div id="modal-answer-section" class="border-t border-green-400 pt-6">
+                <button id="show-answer-btn" class="w-full bg-yellow-400 text-gray-900 font-bold py-3 rounded-lg shadow-lg hover:bg-yellow-500 transition duration-150 text-xl">
+                    Показать Ответ
+                </button>
+                <div id="modal-answer" class="hidden mt-4 bg-white text-gray-800 p-4 rounded-lg text-2xl font-semibold border-4 border-yellow-400"></div>
+            </div>
+
+            <!-- Секция начисления баллов -->
+            <div id="score-controls" class="mt-8 grid grid-cols-2 gap-4">
+                <button id="correct-btn" class="bg-emerald-600 text-white font-bold py-4 rounded-lg shadow-xl hover:bg-emerald-700 transition duration-150 text-2xl" disabled>
+                    Верно (+Баллы)
+                </button>
+                <button id="incorrect-btn" class="bg-red-600 text-white font-bold py-4 rounded-lg shadow-xl hover:bg-red-700 transition duration-150 text-2xl" disabled>
+                    Неверно (-Баллы)
+                </button>
+            </div>
+
+            <button id="close-modal-btn" class="mt-6 w-full bg-gray-700 text-white font-bold py-3 rounded-lg hover:bg-gray-800 transition duration-150 text-xl">
+                Закрыть (Вопрос разыгран)
+            </button>
+        </div>
+    </div>
+
+
+    <script>
+        // Обновлены значения баллов с 100, 200, ... до 10, 20, ...
+        const GAME_DATA = {
+            'Геометрическая Фантазия': {
+                10: "Назовите фигуру, у которой 4 равных стороны и 4 прямых угла.",
+                20: "Как называется отрезок, соединяющий центр окружности с любой точкой на ней?",
+                30: "Периметр квадрата равен 36 см. Чему равна его площадь?",
+                40: "Объем прямоугольного параллелепипеда: длина 4 м, ширина 2 м, высота 1 м. Чему равен его объем?",
+                50: "Начертите угол в 120°. К какому типу углов он относится? (Назовите тип).",
+            },
+            'Великий Уравнитель': {
+                10: "Вычислите: 45 + 15 × 2",
+                20: "Найдите x: x - 12 = 30",
+                30: "Решите уравнение: 3x + 5 = 20",
+                40: "Вычислите, используя порядок действий: (100 - 4 × 5) : 10",
+                50: "Найдите среднее арифметическое чисел: 10, 15, 20, 25",
+            },
+            'Путешествие в Мир Дробей': {
+                10: "Что показывает числитель обыкновенной дроби?",
+                20: "Сравните дроби: 1⁄2 и 1⁄4",
+                30: "Представьте десятичную дробь 0,75 в виде обыкновенной несократимой дроби.",
+                40: "Найдите 1⁄5 от числа 60.",
+                50: "Запишите в виде десятичной дроби 3⁄8.",
+            },
+            'Арифметика в Быту': {
+                10: "Сколько минут в двух часах?",
+                20: "Цена тетради - 25 рублей. Сколько можно купить тетрадей на 110 рублей?",
+                30: "Расстояние между городами 180 км. Мотоциклист проехал его за 3 часа. Какова его средняя скорость?",
+                40: "В классе 30 учеников. 2⁄3 из них - девочки. Сколько мальчиков в классе?",
+                50: "Поезд выехал в 9:00 и прибыл в 14:30. Сколько времени он был в пути?",
+            },
+            'Логика и Смекалка': {
+                10: "Если сегодня понедельник, то какой день недели будет послезавтра?",
+                20: "Сколько нужно разрезов, чтобы разделить бревно на 5 равных частей?",
+                30: "Под лавкой всего 32 лапы. Сколько котов прячется?",
+                40: "Какое число лишнее в ряду: 1, 4, 9, 15, 25? Объясните.",
+                50: "В сумке лежат 5 красных, 5 синих и 5 зеленых шаров. Какое минимальное количество шаров нужно взять, чтобы точно достать хотя бы два шара одного цвета?",
+            },
+        };
+
+        const ANSWERS = {
+            'Геометрическая Фантазия': {
+                10: "Квадрат",
+                20: "Радиус",
+                30: "81 см² (9 × 9)",
+                40: "8 м³",
+                50: "Тупой угол",
+            },
+            'Великий Уравнитель': {
+                10: "75",
+                20: "x = 42",
+                30: "x = 5",
+                40: "8",
+                50: "17,5",
+            },
+            'Путешествие в Мир Дробей': {
+                10: "Сколько таких частей взято (количество частей)",
+                20: "1⁄2 больше",
+                30: "3⁄4",
+                40: "12",
+                50: "0,375",
+            },
+            'Арифметика в Быту': {
+                10: "120 минут",
+                20: "4 тетради",
+                30: "60 км/ч",
+                40: "10 мальчиков (30 × 1⁄3)",
+                50: "5 часов 30 минут",
+            },
+            'Логика и Смекалка': {
+                10: "Среда",
+                20: "4 разреза",
+                30: "8 котов",
+                40: "15. Остальные - квадраты натуральных чисел (1², 2², 3², 5²)",
+                50: "4 шара (по принципу Дирихле)",
+            },
+        };
+
+        const NUM_TEAMS = 3;
+        let teams = [];
+        let activeTeamIndex = null;
+        let activeQuestionButton = null;
+
+        const board = document.getElementById('game-board');
+        const scoreboard = document.getElementById('scoreboard');
+        const teamSelectors = document.getElementById('team-selectors');
+        const activeTeamDisplay = document.getElementById('active-team-display');
+        const modal = document.getElementById('question-modal');
+        const modalQuestion = document.getElementById('modal-question');
+        const modalAnswer = document.getElementById('modal-answer');
+        const modalCategory = document.getElementById('modal-category');
+        const modalScore = document.getElementById('modal-score');
+        const showAnswerBtn = document.getElementById('show-answer-btn');
+        const correctBtn = document.getElementById('correct-btn');
+        const incorrectBtn = document.getElementById('incorrect-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        
+        let currentCategory = '';
+        let currentScoreValue = 0;
+
+        // --- Инициализация состояния и интерфейса ---
+
+        function initializeTeams() {
+            for (let i = 1; i <= NUM_TEAMS; i++) {
+                teams.push({ id: i, name: `Команда ${i}`, score: 0 });
+            }
+        }
+
+        function renderScoreboard() {
+            scoreboard.innerHTML = '';
+            teamSelectors.innerHTML = '';
+            
+            teams.forEach((team, index) => {
+                // Рендеринг счета
+                const scoreDiv = document.createElement('div');
+                scoreDiv.className = 'score-box text-center';
+                scoreDiv.id = `score-team-${team.id}`;
+                // Изменение text-lg на text-base для имени команды
+                scoreDiv.innerHTML = `<div class="text-base">${team.name}</div><div class="text-3xl">${team.score}</div>`;
+                scoreboard.appendChild(scoreDiv);
+
+                // Рендеринг кнопок выбора команд
+                const teamBtn = document.createElement('button');
+                // Изменение класса с bg-blue-600 на bg-green-700
+                teamBtn.className = 'team-selector-button bg-green-700 hover:bg-green-800 text-white font-semibold py-2 px-3 rounded-lg';
+                teamBtn.textContent = team.name;
+                teamBtn.onclick = () => setActiveTeam(index);
+                teamSelectors.appendChild(teamBtn);
+            });
+        }
+
+        function setActiveTeam(index) {
+            activeTeamIndex = index;
+            const teamName = teams[index].name;
+            activeTeamDisplay.textContent = teamName;
+            // Цвет текста активной команды
+            activeTeamDisplay.className = 'text-yellow-500 font-bold'; 
+
+            // Обновление стилей кнопок
+            document.querySelectorAll('.team-selector-button').forEach((btn, i) => {
+                if (i === index) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            // Активация кнопок Верно/Неверно, если модальное окно открыто
+            if (modal.classList.contains('flex')) {
+                correctBtn.disabled = false;
+                incorrectBtn.disabled = false;
+            }
+        }
+
+        function renderGameBoard() {
+            const categories = Object.keys(GAME_DATA);
+
+            categories.forEach(category => {
+                const categoryDiv = document.createElement('div');
+                categoryDiv.className = 'flex flex-col space-y-3';
+
+                // Заголовок категории
+                const catBtn = document.createElement('button');
+                catBtn.className = 'category-button';
+                catBtn.textContent = category;
+                catBtn.disabled = true; // Заголовок не нажимается
+                categoryDiv.appendChild(catBtn);
+
+                // Изменен массив баллов на 10, 20, 30, 40, 50
+                const scores = [10, 20, 30, 40, 50]; 
+                scores.forEach(score => {
+                    const questionBtn = document.createElement('button');
+                    questionBtn.className = 'question-button';
+                    questionBtn.textContent = score;
+                    questionBtn.dataset.category = category;
+                    questionBtn.dataset.score = score;
+                    
+                    questionBtn.onclick = () => openQuestionModal(questionBtn);
+                    categoryDiv.appendChild(questionBtn);
+                });
+
+                board.appendChild(categoryDiv);
+            });
+        }
+
+        // --- Логика игры ---
+
+        function openQuestionModal(button) {
+            if (button.classList.contains('disabled')) return;
+
+            activeQuestionButton = button;
+            currentCategory = button.dataset.category;
+            currentScoreValue = parseInt(button.dataset.score, 10);
+            
+            const questionText = GAME_DATA[currentCategory][currentScoreValue];
+            const answerText = ANSWERS[currentCategory][currentScoreValue];
+
+            modalCategory.textContent = currentCategory;
+            modalScore.textContent = `${currentScoreValue} Баллов`;
+            modalQuestion.innerHTML = questionText;
+            modalAnswer.innerHTML = answerText;
+            
+            // Сброс состояния модального окна
+            modalAnswer.classList.add('hidden');
+            showAnswerBtn.classList.remove('hidden');
+            
+            // Изначально кнопки Верно/Неверно отключены, пока не выбрана команда
+            correctBtn.disabled = true;
+            incorrectBtn.disabled = false;
+
+            // Если активна команда, активируем кнопки ответа
+            if (activeTeamIndex !== null) {
+                correctBtn.disabled = false;
+                incorrectBtn.disabled = false;
+            }
+            
+            // Показ модального окна
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function showAnswer() {
+            modalAnswer.classList.remove('hidden');
+            showAnswerBtn.classList.add('hidden');
+        }
+
+        function recordAnswer(isCorrect) {
+            if (activeTeamIndex === null) {
+                console.error("Нет активной команды для начисления/списания баллов.");
+                // Отображение сообщения в модальном окне вместо alert
+                modalQuestion.innerHTML = '<span class="text-yellow-400 font-bold">ОШИБКА:</span> Сначала выберите активную команду!';
+                // Восстанавливаем оригинальный вопрос, чтобы дать возможность выбрать команду
+                setTimeout(() => {
+                    const originalQuestion = GAME_DATA[currentCategory][currentScoreValue];
+                    modalQuestion.innerHTML = originalQuestion;
+                }, 2000);
+                return;
+            }
+
+            const scoreChange = isCorrect ? currentScoreValue : -currentScoreValue;
+            teams[activeTeamIndex].score += scoreChange;
+            
+            // Обновление счета
+            renderScoreboard();
+
+            // Деактивация вопроса на поле
+            activeQuestionButton.classList.add('disabled');
+            activeQuestionButton.onclick = null;
+            
+            // Закрытие модального окна
+            closeModal();
+        }
+        
+        function closeModal() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeQuestionButton = null;
+            currentCategory = '';
+            currentScoreValue = 0;
+            correctBtn.disabled = true;
+            incorrectBtn.disabled = true;
+        }
+
+        // --- Назначение обработчиков событий ---
+        
+        showAnswerBtn.onclick = showAnswer;
+        correctBtn.onclick = () => recordAnswer(true);
+        incorrectBtn.onclick = () => recordAnswer(false);
+        closeModalBtn.onclick = closeModal;
+
+        // Инициализация при загрузке
+        window.onload = function() {
+            initializeTeams();
+            renderScoreboard();
+            renderGameBoard();
+        };
+
+    </script>
+</body>
+</html>
